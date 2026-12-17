@@ -6098,6 +6098,28 @@ mod tests {
     }
 
     #[test]
+    fn intermediate_clip_speeds_round_trip_through_the_project() {
+        for speed in [1.2, 1.4] {
+            let mut project = config(serde_json::json!({
+                "timeline": {
+                    "segments": [{"recordingSegment": 0, "timescale": 1., "start": 0., "end": 8.}],
+                    "zoomSegments": []
+                }
+            }));
+            let dir = tempfile::tempdir().unwrap();
+            let timeline = project.timeline.as_mut().unwrap();
+            assert!(set_clip_segment_timescale(timeline, 0, speed));
+            project.write(dir.path()).unwrap();
+
+            let project = ProjectConfiguration::load(dir.path()).unwrap();
+            let timeline = project.timeline.as_ref().unwrap();
+            assert_eq!(timeline.segments[0].timescale, speed);
+            assert!((timeline.video_duration() - 8. / speed).abs() < 1e-9);
+            assert_eq!(timeline.get_segment_time(1.).unwrap().0, speed);
+        }
+    }
+
+    #[test]
     fn clip_speed_changes_ripple_tracks_past_fullscreen_holds() {
         let mut project = config(serde_json::json!({
             "timeline": {

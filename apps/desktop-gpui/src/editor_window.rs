@@ -2482,6 +2482,8 @@ fn add_track_tile_progress(delta: f32, index: usize) -> f32 {
 }
 
 const CLIP_MENU_WIDTH: f32 = 300.;
+const CLIP_SPEED_PRESETS: [f64; 9] = [0.25, 0.5, 1.0, 1.2, 1.4, 1.5, 2.0, 4.0, 8.0];
+const CLIP_SPEED_CHIP_WIDTH: f32 = 54.;
 /// `DEFAULT_CLIP_TRANSITION_DURATION` (`ED/clip-transitions.ts`).
 const DEFAULT_CLIP_TRANSITION_DURATION: f64 = 0.5;
 /// Lengths longer than half the shorter clip are left out of the menu.
@@ -12010,7 +12012,7 @@ impl EditorWindow {
             .rename_in_progress()
             .filter(|(editing, _)| *editing == index)
             .map(|(_, input)| input);
-        let speeds = [0.25, 0.5, 1.0, 1.5, 2.0, 4.0, 8.0];
+        let speeds = CLIP_SPEED_PRESETS;
         let audio_modes = [
             (
                 ClipSpeedAudioMode::Mute,
@@ -12025,11 +12027,14 @@ impl EditorWindow {
                 tr::editor::window::clip_menu::match_speed(),
             ),
         ];
-        let chip = |id: SharedString, selected: bool, label: String| {
-            div()
-                .id(id)
-                .flex_1()
-                .rounded(px(6.))
+        let chip = |id: SharedString, selected: bool, label: String, width: Option<f32>| {
+            let chip = div().id(id);
+            let chip = if let Some(width) = width {
+                chip.w(px(width)).flex_none()
+            } else {
+                chip.flex_1()
+            };
+            chip.rounded(px(6.))
                 .px(px(6.))
                 .py(px(4.))
                 .text_size(px(11.5))
@@ -12054,6 +12059,7 @@ impl EditorWindow {
             div()
                 .flex()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .gap(px(2.))
                 .rounded(px(8.))
@@ -12125,6 +12131,7 @@ impl EditorWindow {
                             SharedString::from(format!("clip-speed-{speed}")),
                             selected,
                             format_clip_speed(speed),
+                            Some(CLIP_SPEED_CHIP_WIDTH),
                         )
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -12168,6 +12175,7 @@ impl EditorWindow {
                                     SharedString::from(format!("clip-speed-audio-{label}")),
                                     selected,
                                     label.to_string(),
+                                    None,
                                 )
                                 .on_click(cx.listener(
                                     move |this, _, window, cx| {
@@ -16456,6 +16464,21 @@ fn hex_to_color(rgba: [u8; 4]) -> cap_project::Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clip_speed_presets_include_the_intermediate_speeds_in_order() {
+        assert_eq!(
+            CLIP_SPEED_PRESETS,
+            [0.25, 0.5, 1.0, 1.2, 1.4, 1.5, 2.0, 4.0, 8.0]
+        );
+        assert!(CLIP_SPEED_PRESETS.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn clip_speed_labels_format_the_intermediate_speeds() {
+        assert_eq!(format_clip_speed(1.2), "1.2x");
+        assert_eq!(format_clip_speed(1.4), "1.4x");
+    }
 
     // Two 10 s recordings: the second at 0..10, then the first held to 14 s
     // (4..14) at output 10..20. A caption tied to the first shows at 18..19.
